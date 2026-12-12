@@ -98,6 +98,14 @@ La ficha técnica exacta del conjunto motorreductor, con torque y corriente corr
 
 **Registro de datos sin completar valores faltantes:** [`mediciones_reales.csv`](mediciones_reales.csv).
 
+### Cálculo documental adicional basado en una ficha comparable
+
+Se recuperó la identificación compartida previamente del motor (12 V, 140 RPM y «4.3 KG») y se localizó una ficha de **GM25-370 12 V, 140 RPM** con torque nominal de **4.3 kgf·cm** y corriente nominal de hasta **0.8 A**. Esa coincidencia **no prueba que el modelo de nuestro equipo sea idéntico**.
+
+Tomando los valores publicados como punto nominal *aproximado*, un cálculo de referencia es **(4.3 × 0.0980665)/0.8 ≈ 0.527 N·m/A**. Este número **no es Kt experimental** y no reemplaza el valor **0.3334 N·m/A** que se utilizó realmente al tomar las capturas de Teleplot. Su principal aporte es documentar una **estimación por ficha técnica de motor similar** y sus límites, alternativa contemplada por la actividad.
+
+**Ver desarrollo, tabla de especificaciones y fuentes:** [`referencia_Kt_motor_similar.md`](referencia_Kt_motor_similar.md).
+
 ### Kt utilizado provisionalmente para visualizar torque
 
 En Teleplot se introdujo **`K0.3334`**, una **constante orientativa atribuida a especificaciones de un motorreductor parecido**, *sin verificación documental suficiente para identificarlo como el XS-451 exacto*.
@@ -204,7 +212,8 @@ Se registró además una prueba con el adaptador de 50 g que produjo un desplaza
 - [x] Última calibración ACS712: offset 512.82 ADC, cero 2.506 V, residual 0.0052 A y fallo 0.
 - [x] Pruebas estáticas adicionales con motor apagado: 50 g a 5 cm y a 15 cm; el reductor sostuvo la carga sin corriente.
 - [x] Registro trazable de las mediciones disponibles: [`mediciones_reales.csv`](mediciones_reales.csv).
-- [ ] Calibración experimental válida de Kt o ficha exacta que respalde su estimación.
+- [x] Estimación de Kt documentada con ficha **de motor comparable**, con reservas sobre identificación exacta: [cálculo y fuente](referencia_Kt_motor_similar.md).
+- [ ] Calibración experimental válida de Kt o ficha **del motor exacto** que respalde su estimación.
 - [ ] Demostración de regulación de torque bajo carga con referencia alcanzada.
 - [x] Videos de demostración enlazados en Google Drive (comprobar permisos de acceso para el profesor).
 - [ ] Cada integrante debe pulsar **Entregar** en la plataforma.
