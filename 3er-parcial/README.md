@@ -184,8 +184,16 @@ Se registró además una prueba con el adaptador de 50 g que produjo un desplaza
 - [x] Ensayo cualitativo de movimiento con una carga conocida de 50 g a 15 cm.
 - [ ] Calibración experimental válida de Kt o ficha exacta que respalde su estimación.
 - [ ] Demostración de regulación de torque bajo carga con referencia alcanzada.
-- [ ] Enlace al video de demostración: **pendiente de agregar**.
+- [x] Videos de demostración enlazados en Google Drive (comprobar permisos de acceso para el profesor).
 - [ ] Cada integrante debe pulsar **Entregar** en la plataforma.
+
+
+### Videos de demostración (11 de diciembre de 2026)
+
+- [**Video 1 — Montaje físico y Teleplot (56 s)**](https://drive.google.com/file/d/1ybfX9lEGJogKg4Vxjr9AmnDd3H7FciRV/view): muestra el montaje y posteriormente las gráficas en el monitor.
+- [**Video 2 — Control PI y gráficas en Teleplot (22 s)**](https://drive.google.com/file/d/1oohxhT4SFAo-wkq3OKMSom3d1f7C0kSP/view): muestra los comandos y gráficas de corriente en pantalla.
+
+Ambos archivos se adjuntaron y almacenaron en Google Drive para esta entrega. **IMPORTANTE:** verificar que el profesor pueda abrir los enlaces; la conexión utilizada no permitió confirmar ni establecer acceso público mediante enlace. Los clips registran el funcionamiento del montaje y Teleplot, pero no demuestran por sí solos una calibración experimental de Kt ni el equilibrio estático de la masa de 50 g.
 
 ## 8. Referencias
 
