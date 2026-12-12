@@ -49,6 +49,10 @@ El firmware promedia **64 muestras por actualización** y aplica un filtro expon
 | ADC en reposo, verificación posterior | 511.97 |
 | Corriente en reposo, verificación posterior | 0.0077 A |
 | PWM y fallo en ambas verificaciones | 0 y 0 |
+| **Última calibración, 11-dic-2026: offset** | **512.82 ADC** |
+| **Última calibración: voltaje en cero** | **2.506 V** |
+| **Última calibración: corriente residual sin motor energizado** | **0.0052 A** |
+| Última calibración: modo, PWM y fallo | 0, 0 y 0 |
 
 **Resultado:** el cero y la lectura de corriente en reposo fueron validados. La corriente residual/ruido y la deriva observada en otras gráficas deben tenerse en cuenta al evaluar corrientes pequeñas.
 
@@ -78,6 +82,21 @@ g = 9.81 m/s²
 El cálculo supone una fuerza vertical y una palanca horizontal (posición de **las 3 del reloj**), sin incluir la masa y el centro de gravedad de la propia flecha ni el material de sujeción. Cuando cambia el ángulo, el torque gravitacional cambia. En particular, si la masa está exactamente arriba del eje (posición de **las 12**), su torque gravitacional ideal es cero.
 
 **Observación del ensayo:** con carga, se reportó que la flecha pasó de las **3 a las 12** en sentido antihorario; por tanto, el motor logró **levantar la masa aproximadamente 90°**. Esto demuestra movimiento bajo carga, **no equilibrio estático** ni mantenimiento de torque preciso.
+
+### Comprobación mecánica adicional (11 de diciembre de 2026)
+
+Con los 12 V del motor **apagados**, se colocó la misma masa de 50 g inicialmente a las **3 del reloj** en dos radios. Los resultados observados fueron:
+
+| Radio | Torque gravitacional teórico a las 3 | Observación sin energía |
+|---|---:|---|
+| **0.05 m** | **0.024525 N·m** | La flecha permaneció a las 3 |
+| **0.15 m** | **0.073575 N·m** | La flecha permaneció a las 3 |
+
+La fricción, posible autobloqueo y resistencia mecánica del reductor permiten mantener la carga sin corriente eléctrica. **Por lo tanto, ninguna de estas observaciones permite calcular Kt = τ/I**, porque el torque de reacción no proviene necesariamente del motor energizado. **Tampoco se puede inferir Kt desde la corriente residual de 0.0052 A** del ACS712: esa lectura se midió con el motor apagado.
+
+La ficha técnica exacta del conjunto motorreductor, con torque y corriente correspondientes al mismo punto de operación, tampoco se ha identificado de forma verificable. Se necesita una medición **independiente de fuerza o torque junto con corriente**, bajo condiciones bien definidas, para obtener Kt efectiva experimental. En un ensayo dinámico también hay que considerar fricción, pérdidas de la reductora, aceleración y velocidad; conectar solo el encoder no determina Kt.
+
+**Registro de datos sin completar valores faltantes:** [`mediciones_reales.csv`](mediciones_reales.csv).
 
 ### Kt utilizado provisionalmente para visualizar torque
 
@@ -112,7 +131,7 @@ integral += Ki · error · dt
 PWM = saturar(PWM_base + Kp · error + integral, 0, 120)
 ```
 
-Parámetros usados: **Kp = 150 PWM/A**, **Ki = 80 PWM/(A·s)** y **PWM_base = 75**. Hay límites de integración (anti-windup), rampa de 12 unidades PWM por ciclo, referencia admitida de 0.04 a 0.20 A, duración de PI de 8 s y apagado automático. Existe un disparo de software con lectura de corriente superior a 0.50 A o ADC anómalo, **pero no protege frente a todos los picos de arranque, cortocircuitos ni bloqueos**. No sustituye un fusible o limitación física de corriente.
+Parámetros usados: **Kp = 150 PWM/A**, **Ki = 80 PWM/(A·s)** y **PWM_base = 75**. Hay límites de integración (anti-windup), rampa de 12 unidades PWM por ciclo, referencia admitida de 0.04 a 0.20 A, duración inicial de PI de **8 s** en las capturas históricas; la versión actual del sketch publicada para la prueba breve usa **500 ms** y apagado automático. Reducir el tiempo no garantiza por sí mismo un movimiento seguro de la flecha. Existe un disparo de software con lectura de corriente superior a 0.50 A o ADC anómalo, **pero no protege frente a todos los picos de arranque, cortocircuitos ni bloqueos**. No sustituye un fusible o limitación física de corriente.
 
 **Distinción importante:** el PI regula *corriente*, no el ángulo del eje. La corriente está relacionada con torque, pero el controlador no garantiza posición fija ni equilibrio de una balanza; eso necesitaría retroalimentación angular y otra estrategia de control.
 
@@ -141,7 +160,7 @@ Arduino Mega a **9600 baudios**; conectar CH340 en Teleplot, terminación **nuev
 | `I0.08` | Configurar objetivo de 0.080 A |
 | `K0.3334` | **Valor provisional usado en las gráficas**, no Kt experimental |
 | `T0.02667` | Torque objetivo nominal de 0.02667 N·m, con el Kt provisional introducido |
-| `P` | Ejecutar PI por hasta 8 s |
+| `P` | Ejecutar PI por hasta **500 ms** en el sketch actual; las capturas originales corresponden a corridas anteriores de 8 s |
 | `G` / `S` | Activar / detener gráficas |
 | `0` | Parar motor por software |
 
@@ -182,6 +201,9 @@ Se registró además una prueba con el adaptador de 50 g que produjo un desplaza
 - [x] Capturas de corriente objetivo/medida y PWM.
 - [x] Capturas de torque objetivo/estimado **con Kt provisional**.
 - [x] Ensayo cualitativo de movimiento con una carga conocida de 50 g a 15 cm.
+- [x] Última calibración ACS712: offset 512.82 ADC, cero 2.506 V, residual 0.0052 A y fallo 0.
+- [x] Pruebas estáticas adicionales con motor apagado: 50 g a 5 cm y a 15 cm; el reductor sostuvo la carga sin corriente.
+- [x] Registro trazable de las mediciones disponibles: [`mediciones_reales.csv`](mediciones_reales.csv).
 - [ ] Calibración experimental válida de Kt o ficha exacta que respalde su estimación.
 - [ ] Demostración de regulación de torque bajo carga con referencia alcanzada.
 - [x] Videos de demostración enlazados en Google Drive (comprobar permisos de acceso para el profesor).
@@ -202,4 +224,4 @@ Ambos archivos se adjuntaron y almacenaron en Google Drive para esta entrega. **
 
 ---
 
-**Nota sobre la validez del reporte:** esta documentación diferencia las mediciones experimentales, los cálculos teóricos y los valores provisionales. El proyecto cuenta con funcionamiento y evidencias parciales, pero no se presenta como completamente validado en los apartados de Kt experimental y compensación estática.
+**Nota sobre la validez del reporte:** esta documentación diferencia las mediciones experimentales, los cálculos teóricos y los valores provisionales. El proyecto cuenta con funcionamiento y evidencias parciales, pero no se presenta como completamente validado en los apartados de Kt experimental y compensación estática. **No hay evidencia para sustituir las mediciones faltantes por Kt = 0.3334 N·m/A**, que solo fue referencia para Teleplot.
