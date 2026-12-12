@@ -1,328 +1,140 @@
 #include <Arduino.h>
-#include <math.h>
+#include <esp_arduino_version.h>
+#include <cstdlib>
+#include <cstring>
+#include <cctype>
+#include "control.hpp"
 
-// ==========================================
-// PARAMETROS MECANICOS Y CONSTANTES
-// ==========================================
-const float PESO_KG = 0.019f;
-const float BRAZO_M = 0.30f;
-const float ACC_GRAV = 9.81f;
-const float PAR_REFERENCIA_NM = PESO_KG * ACC_GRAV * BRAZO_M;
+// Adaptacion del controlador propio del Equipo 9 para ESP32.
+// Validacion del nucleo en PC; montaje ESP32 pendiente de validacion fisica.
+namespace {
+constexpr int ADC_PIN=34, IN_A=25, IN_B=26, EN=27, CHANNEL=0;
+constexpr float divider=0.60f, sensorMvPerA=185.0f;
+constexpr unsigned long sampleMs=40, plotMs=250, timeoutMs=30000;
+torque::Controller controller;
+float zeroMv=0, target=0, kt=0;
+bool adcOk=false, pwmOk=false;
+int direction=1;
+unsigned long sampleAt=0, plotAt=0, startAt=0;
+char line[64];
+unsigned int length=0;
+bool overflow=false;
 
-const float VALOR_KT_BASE = 0.22f;
-float factorTorqueMotor = VALOR_KT_BASE;
-
-// ==========================================
-// CONFIGURACION DE SENALES Y PUENTES
-// ==========================================
-const uint8_t PIN_SHUNT_ADC = 34;
-const uint8_t DIR_A_PIN = 25;
-const uint8_t DIR_B_PIN = 26;
-const uint8_t ENABLE_PWM_PIN = 27;
-
-const uint8_t CANAL_SALIDA = 0;
-const uint32_t FRECUENCIA_HZ = 20000;
-const uint8_t BITS_RESOLUCION = 8;
-
-// ==========================================
-// ACONDICIONAMIENTO DE CORRIENTE (ACS712)
-// ==========================================
-const float GAIN_SENSOR = 0.185f;
-const float VOLTAJE_REF = 3.3f;
-const float CUENTAS_ADC = 4095.0f;
-
-float ceroSensorV = 1.65f;
-float ampSuavizada = 0.0f;
-float parCalculadoNm = 0.0f;
-
-// ==========================================
-// REGULADOR PI DE CORRIENTE
-// ==========================================
-bool lazoHabilitado = false;
-float parMetaNm = 0.0f;
-float ampMetaA = 0.0f;
-
-float gananciaP = 95.0f;
-float gananciaI = 140.0f;
-float acumuladorI = 0.0f;
-const float TOPE_ACUMULADOR = 1.5f;
-
-int pisoCicloUtil = 55;
-int cicloUtilActivo = 0;
-
-// ==========================================
-// CADENCIA DE EJECUCION
-// ==========================================
-unsigned long marcaLazoMs = 0;
-unsigned long marcaPlotMs = 0;
-const unsigned long PASO_LAZO_MS = 10;
-const unsigned long PASO_PLOT_MS = 50;
-
-// ==========================================
-// RUTINAS DE POTENCIA
-// ==========================================
-void escribirEtapaPotencia(int ordenPwm) {
-  int magnitud = constrain(abs(ordenPwm), 0, 255);
-
-  if (ordenPwm > 0) {
-    digitalWrite(DIR_A_PIN, HIGH);
-    digitalWrite(DIR_B_PIN, LOW);
-    cicloUtilActivo = magnitud;
-  } else if (ordenPwm < 0) {
-    digitalWrite(DIR_A_PIN, LOW);
-    digitalWrite(DIR_B_PIN, HIGH);
-    cicloUtilActivo = -magnitud;
-  } else {
-    digitalWrite(DIR_A_PIN, LOW);
-    digitalWrite(DIR_B_PIN, LOW);
-    cicloUtilActivo = 0;
-  }
-
-  ledcWrite(CANAL_SALIDA, magnitud);
+void duty(int value) {
+  if (!pwmOk) return;
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+  ledcWrite(EN,value);
+#else
+  ledcWrite(CHANNEL,value);
+#endif
 }
-
-void corteInmediato() {
-  lazoHabilitado = false;
-  parMetaNm = 0.0f;
-  ampMetaA = 0.0f;
-  acumuladorI = 0.0f;
-  digitalWrite(DIR_A_PIN, LOW);
-  digitalWrite(DIR_B_PIN, LOW);
-  ledcWrite(CANAL_SALIDA, 0);
-  cicloUtilActivo = 0;
+void stop() {
+  duty(0);
+  digitalWrite(IN_A,LOW); digitalWrite(IN_B,LOW);
+  controller.stop(); target=0;
 }
-
-// ==========================================
-// ADQUISICION Y FILTRADO
-// ==========================================
-float promediarTensionPin(int tomas, int esperaUs) {
-  long total = 0;
-  for (int idx = 0; idx < tomas; idx++) {
-    total += analogRead(PIN_SHUNT_ADC);
-    delayMicroseconds(esperaUs);
-  }
-  float media = (float)total / (float)tomas;
-  return (media / CUENTAS_ADC) * VOLTAJE_REF;
+float sampleMv() {
+  unsigned long total=0;
+  for (int n=0;n<32;++n) total+=analogReadMilliVolts(ADC_PIN);
+  return total/32.0f;
 }
-
-void ajustarCeroReposo() {
-  corteInmediato();
+void calibrate() {
+  stop();
   delay(350);
-  ceroSensorV = promediarTensionPin(500, 300);
-  ampSuavizada = 0.0f;
-  parCalculadoNm = 0.0f;
+  float total=0;
+  for (int n=0;n<16;++n) { total+=sampleMv(); delay(2); }
+  zeroMv=total/16;
+  adcOk=zeroMv>=1100 && zeroMv<=1900;
+  controller.reset();
+  Serial.printf("Cero ADC: %.2f mV; %s\n",zeroMv,adcOk?"OK":"REVISAR SENSOR");
 }
-
-void refrescarMagnitudes() {
-  float vOut = promediarTensionPin(16, 80);
-  float ampDirecta = (vOut - ceroSensorV) / GAIN_SENSOR;
-
-  if (fabs(ampDirecta) < 0.008f) {
-    ampDirecta = 0.0f;
-  }
-
-  const float pesoFiltro = 0.25f;
-  ampSuavizada = (pesoFiltro * ampDirecta) + ((1.0f - pesoFiltro) * ampSuavizada);
-  parCalculadoNm = factorTorqueMotor * ampSuavizada;
+bool number(const char* s,float& v) {
+  char* end=nullptr;
+  v=strtof(s,&end);
+  return end!=s && *end==0 && std::isfinite(v);
 }
-
-// ==========================================
-// IDENTIFICACION DE KT CON CARGA COLGADA
-// ==========================================
-void rutinaAutoKtCarga() {
-  float ktPartida = (factorTorqueMotor > 0.01f) ? factorTorqueMotor : VALOR_KT_BASE;
-  parMetaNm = PAR_REFERENCIA_NM;
-  ampMetaA = parMetaNm / ktPartida;
-  acumuladorI = 0.0f;
-  lazoHabilitado = true;
-
-  unsigned long tArranque = millis();
-  unsigned long tIterAnterior = tArranque;
-  float sumaAmp = 0.0f;
-  int nMuestras = 0;
-
-  while (millis() - tArranque < 2500) {
-    unsigned long tAhora = millis();
-    if (tAhora - tIterAnterior >= PASO_LAZO_MS) {
-      float deltaSeg = (tAhora - tIterAnterior) / 1000.0f;
-      tIterAnterior = tAhora;
-
-      refrescarMagnitudes();
-      float diffAmp = ampMetaA - fabs(ampSuavizada);
-      acumuladorI = constrain(acumuladorI + diffAmp * deltaSeg, -TOPE_ACUMULADOR, TOPE_ACUMULADOR);
-
-      int pwmPrueba = (int)round(gananciaP * diffAmp + gananciaI * acumuladorI);
-      if (pwmPrueba < pisoCicloUtil) {
-        pwmPrueba = pisoCicloUtil;
-      }
-      pwmPrueba = constrain(pwmPrueba, 0, 255);
-      escribirEtapaPotencia(pwmPrueba);
-
-      if (tAhora - marcaPlotMs >= PASO_PLOT_MS) {
-        marcaPlotMs = tAhora;
-        Serial.print(">Corriente_Medida_A:");
-        Serial.println(ampSuavizada, 4);
-        Serial.print(">Torque_Estimado_Nm:");
-        Serial.println(parCalculadoNm, 5);
-        Serial.print(">Torque_Objetivo_Nm:");
-        Serial.println(parMetaNm, 5);
-        Serial.print(">PWM_Aplicado:");
-        Serial.println(cicloUtilActivo);
-        Serial.print(">Kt_Calculado:");
-        Serial.println(factorTorqueMotor, 4);
-      }
-
-      if (millis() - tArranque > 700) {
-        sumaAmp += fabs(ampSuavizada);
-        nMuestras++;
-      }
-    }
-    yield();
+void beginCurrent(float signedA) {
+  stop();
+  if (!pwmOk || !adcOk || controller.fault || std::fabs(signedA)>torque::maxCurrent) {
+    Serial.println("Orden rechazada: sensor, fallo o corriente fuera de rango"); return;
   }
-
-  float ampMediaCarga = (nMuestras > 0) ? (sumaAmp / (float)nMuestras) : 0.0f;
-  if (ampMediaCarga >= 0.008f) {
-    float ktObtenido = PAR_REFERENCIA_NM / ampMediaCarga;
-    if (ktObtenido >= 0.005f && ktObtenido <= 5.0f) {
-      factorTorqueMotor = ktObtenido;
-    }
-  }
-
-  marcaLazoMs = millis();
-  corteInmediato();
+  if (signedA==0) return;
+  direction=signedA<0?-1:1;
+  target=std::fabs(signedA);
+  startAt=millis();
+  digitalWrite(IN_A,direction>0?HIGH:LOW);
+  digitalWrite(IN_B,direction>0?LOW:HIGH);
 }
-
-// ==========================================
-// CONTROLADOR EN LAZO CERRADO
-// ==========================================
-void pasoReguladorPI(float dtSeg) {
-  if (!lazoHabilitado) {
-    escribirEtapaPotencia(0);
-    ampMetaA = 0.0f;
+void command(const char* s) {
+  float v=0;
+  if (!strcmp(s,"HALT") || !strcmp(s,"0")) { stop(); return; }
+  if (!strcmp(s,"ZERO_I") || !strcmp(s,"WIPE")) {
+    if (!strcmp(s,"WIPE")) kt=0;
+    calibrate(); return;
+  }
+  if (!strcmp(s,"AUTO_KT")) {
+    stop();
+    Serial.println("Medir torque y corriente en equilibrio independiente; introducir Kt con SET_KT. No se infiere Kt de la corriente ordenada.");
     return;
   }
-
-  float ktEnUso = (factorTorqueMotor > 0.005f) ? factorTorqueMotor : VALOR_KT_BASE;
-  ampMetaA = parMetaNm / ktEnUso;
-
-  float sentido = (parMetaNm >= 0.0f) ? 1.0f : -1.0f;
-  float ampRefAbs = fabs(ampMetaA);
-  float ampRealAbs = fabs(ampSuavizada);
-
-  float errorActual = ampRefAbs - ampRealAbs;
-  acumuladorI += errorActual * dtSeg;
-  acumuladorI = constrain(acumuladorI, -TOPE_ACUMULADOR, TOPE_ACUMULADOR);
-
-  float accionTotal = (gananciaP * errorActual) + (gananciaI * acumuladorI);
-
-  int pwmFinal = 0;
-  if (ampRefAbs > 0.002f) {
-    pwmFinal = (int)round(accionTotal);
-    if (pwmFinal > 0 && pwmFinal < pisoCicloUtil) {
-      pwmFinal = pisoCicloUtil;
-    }
-    pwmFinal = constrain(pwmFinal, 0, 255) * (int)sentido;
-  } else {
-    pwmFinal = 0;
-    acumuladorI = 0.0f;
+  if (!strncmp(s,"SET_KT:",7) && number(s+7,v) && v>0 && v<=5) {
+    stop(); kt=v; Serial.println("Kt configurada por operador; verificar origen"); return;
   }
-
-  escribirEtapaPotencia(pwmFinal);
+  if (!strncmp(s,"SET_AMP:",8) && number(s+8,v)) { beginCurrent(v); return; }
+  if (!strncmp(s,"SET_PAR:",8) && number(s+8,v) && kt>0) { beginCurrent(v/kt); return; }
+  Serial.println("HALT | ZERO_I | WIPE | SET_KT:x | SET_AMP:x | SET_PAR:x");
 }
-
-// ==========================================
-// ENVIO DE SERIES A TELEPLOT
-// ==========================================
-void publicarCanalesPlot() {
-  unsigned long tAhora = millis();
-  if (tAhora - marcaPlotMs >= PASO_PLOT_MS) {
-    marcaPlotMs = tAhora;
-
-    float metaVisible = lazoHabilitado ? parMetaNm : 0.0f;
-
-    Serial.print(">Corriente_Medida_A:");
-    Serial.println(ampSuavizada, 4);
-
-    Serial.print(">Torque_Estimado_Nm:");
-    Serial.println(parCalculadoNm, 5);
-
-    Serial.print(">Torque_Objetivo_Nm:");
-    Serial.println(metaVisible, 5);
-
-    Serial.print(">PWM_Aplicado:");
-    Serial.println(cicloUtilActivo);
-
-    Serial.print(">Kt_Calculado:");
-    Serial.println(factorTorqueMotor, 4);
+void serialInput() {
+  // Limitar trabajo por iteracion; no bloquear esperando el fin de linea.
+  for(int n=0;n<64 && Serial.available();++n) {
+    char ch=static_cast<char>(Serial.read());
+    if(ch=='\n'||ch=='\r') {
+      if(length && !overflow) { line[length]=0; command(line); }
+      length=0; overflow=false;
+    } else if(length<sizeof(line)-1 && !overflow) {
+      line[length++]=static_cast<char>(toupper(static_cast<unsigned char>(ch)));
+    } else overflow=true;
   }
 }
-
-// ==========================================
-// LECTURA DE INSTRUCCIONES SERIALES
-// ==========================================
-void atenderOrdenesSerie() {
-  if (Serial.available() > 0) {
-    String linea = Serial.readStringUntil('\n');
-    linea.trim();
-    linea.toUpperCase();
-
-    if (linea == "HALT") {
-      corteInmediato();
-    } else if (linea == "WIPE") {
-      corteInmediato();
-      factorTorqueMotor = VALOR_KT_BASE;
-      ajustarCeroReposo();
-      marcaLazoMs = millis();
-      marcaPlotMs = millis();
-    } else if (linea == "ZERO_I") {
-      ajustarCeroReposo();
-    } else if (linea == "AUTO_KT") {
-      rutinaAutoKtCarga();
-    } else if (linea.startsWith("SET_PAR:")) {
-      parMetaNm = linea.substring(8).toFloat();
-      acumuladorI = 0.0f;
-      lazoHabilitado = true;
-    } else if (linea.startsWith("SET_AMP:")) {
-      ampMetaA = linea.substring(8).toFloat();
-      parMetaNm = ampMetaA * factorTorqueMotor;
-      acumuladorI = 0.0f;
-      lazoHabilitado = true;
-    } else if (linea.startsWith("SET_KT:")) {
-      float ktIngresado = linea.substring(7).toFloat();
-      if (ktIngresado > 0.0001f) {
-        factorTorqueMotor = ktIngresado;
-      }
-    }
+void control(unsigned long now) {
+  const float mv=sampleMv();
+  if (!adcOk || mv<100 || mv>3000 || !std::isfinite(mv)) {
+    controller.fault=true; stop(); return;
+  }
+  if(target>0 && now-startAt>=timeoutMs) stop();
+  int p=controller.tick(target,(mv-zeroMv)/(divider*sensorMvPerA));
+  if(controller.fault) { stop(); return; }
+  duty(p);
+}
+void publish() {
+  float signedI=controller.filtered*direction;
+  Serial.printf(">Corriente_Medida_A:%.4f\n",signedI);
+  Serial.printf(">Corriente_Objetivo_A:%.4f\n",target*direction);
+  Serial.printf(">PWM_Aplicado:%d\n",controller.pwm*direction);
+  Serial.printf(">Kt_Calculado:%.5f\n",kt);
+  if(kt>0) {
+    Serial.printf(">Torque_Estimado_Nm:%.5f\n",torque::estimate(kt,signedI));
+    Serial.printf(">Torque_Objetivo_Nm:%.5f\n",torque::estimate(kt,target*direction));
   }
 }
-
+}
 void setup() {
+  pinMode(IN_A,OUTPUT); pinMode(IN_B,OUTPUT); pinMode(EN,OUTPUT);
+  digitalWrite(IN_A,LOW); digitalWrite(IN_B,LOW); digitalWrite(EN,LOW);
   Serial.begin(115200);
-
-  pinMode(PIN_SHUNT_ADC, INPUT);
-  pinMode(DIR_A_PIN, OUTPUT);
-  pinMode(DIR_B_PIN, OUTPUT);
-  pinMode(ENABLE_PWM_PIN, OUTPUT);
-
-  ledcSetup(CANAL_SALIDA, FRECUENCIA_HZ, BITS_RESOLUCION);
-  ledcAttachPin(ENABLE_PWM_PIN, CANAL_SALIDA);
-
-  ajustarCeroReposo();
-  marcaLazoMs = millis();
-  marcaPlotMs = millis();
+  analogReadResolution(12);
+  analogSetPinAttenuation(ADC_PIN,ADC_11db);
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+  pwmOk=ledcAttach(EN,20000,8);
+#else
+  pwmOk=ledcSetup(CHANNEL,20000,8)>0;
+  if(pwmOk) ledcAttachPin(EN,CHANNEL);
+#endif
+  calibrate(); sampleAt=plotAt=millis();
 }
-
 void loop() {
-  atenderOrdenesSerie();
-
-  unsigned long tAhora = millis();
-  if (tAhora - marcaLazoMs >= PASO_LAZO_MS) {
-    float dtSeg = (tAhora - marcaLazoMs) / 1000.0f;
-    marcaLazoMs = tAhora;
-
-    refrescarMagnitudes();
-    pasoReguladorPI(dtSeg);
-  }
-
-  publicarCanalesPlot();
+  serialInput();
+  unsigned long now=millis();
+  if(now-sampleAt>=sampleMs) { sampleAt=now; control(now); }
+  if(now-plotAt>=plotMs) { plotAt=now; publish(); }
 }
