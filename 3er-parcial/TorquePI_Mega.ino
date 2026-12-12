@@ -53,6 +53,19 @@ unsigned long ultimaGraficaMs = 0;
 char comando[32];
 byte indice = 0;
 
+// Registro en memoria. Nunca se escribe por Serial durante los 500 ms.
+const byte MAX_MUESTRAS_PI = 24;
+struct MuestraPI {
+  uint16_t tiempoMs;
+  float medidaA;
+  float objetivoA;
+  byte pwm;
+};
+MuestraPI muestrasPI[MAX_MUESTRAS_PI];
+byte totalMuestrasPI = 0;
+bool registroPendiente = false;
+bool ensayoConCarga50g = false; // A0 libre, A1 carga: etiqueta manual
+
 void aplicarPWM(int pwm) {
   pwm = constrain(pwm, 0, PWM_MAXIMO);
   if (pwm == 0) {
@@ -70,9 +83,22 @@ void aplicarPWM(int pwm) {
 }
 
 void detener() {
+  bool eraPI = (modo == PI_CORRIENTE);
   aplicarPWM(0);
   modo = DETENIDO;
   integralPWM = 0;
+  if (eraPI && totalMuestrasPI > 0) registroPendiente = true;
+}
+
+// Se llama tras el ajuste del PWM o antes de detener; no transmite nada.
+void guardarMuestraPI() {
+  if (modo != PI_CORRIENTE || totalMuestrasPI >= MAX_MUESTRAS_PI) return;
+  MuestraPI &m = muestrasPI[totalMuestrasPI++];
+  unsigned long t = millis() - inicioModoMs;
+  m.tiempoMs = (uint16_t)min(t, 65535UL);
+  m.medidaA = corrienteMedidaA;
+  m.objetivoA = corrienteObjetivoA;
+  m.pwm = (byte)pwmActual;
 }
 
 void calibrarCero() {
@@ -132,6 +158,45 @@ void enviarGraficas() {
   }
 }
 
+// La exportacion ocurre despues de apagar el motor.
+void volcarRegistroPI() {
+  if (!registroPendiente || modo != DETENIDO) return;
+  registroPendiente = false;
+  const __FlashStringHelper *etiqueta = ensayoConCarga50g
+      ? F("CARGA_50G") : F("SIN_CARGA");
+  Serial.println(F("\n=== REGISTRO PI (MOTOR DETENIDO) ==="));
+  Serial.print(F("Ensayo: ")); Serial.println(etiqueta);
+  Serial.println(F("CSV:ensayo,t_ms,I_medida_A,I_objetivo_A,PWM"));
+  float sumaI = 0.0f, sumaErrorAbs = 0.0f;
+  for (byte n = 0; n < totalMuestrasPI; ++n) {
+    const MuestraPI &m = muestrasPI[n];
+    sumaI += m.medidaA;
+    sumaErrorAbs += fabsf(m.objetivoA - m.medidaA);
+    Serial.print(F("CSV:"));
+    Serial.print(etiqueta); Serial.print(',');
+    Serial.print(m.tiempoMs); Serial.print(',');
+    Serial.print(m.medidaA, 4); Serial.print(',');
+    Serial.print(m.objetivoA, 4); Serial.print(',');
+    Serial.println((int)m.pwm);
+    // Graficas diferidas: el tiempo exacto esta en CSV, no en Teleplot.
+    if (ensayoConCarga50g) {
+      Serial.print(F(">PI_Carga50g_I_A:")); Serial.println(m.medidaA, 4);
+      Serial.print(F(">PI_Carga50g_PWM:")); Serial.println((int)m.pwm);
+    } else {
+      Serial.print(F(">PI_Libre_I_A:")); Serial.println(m.medidaA, 4);
+      Serial.print(F(">PI_Libre_PWM:")); Serial.println((int)m.pwm);
+    }
+    Serial.print(F(">PI_I_Objetivo_A:")); Serial.println(m.objetivoA, 4);
+  }
+  if (totalMuestrasPI > 0) {
+    Serial.print(F("RESUMEN: N=")); Serial.print(totalMuestrasPI);
+    Serial.print(F(" I_media_A=")); Serial.print(sumaI / totalMuestrasPI, 4);
+    Serial.print(F(" error_abs_medio_A="));
+    Serial.println(sumaErrorAbs / totalMuestrasPI, 4);
+  }
+  Serial.println(F("FIN_REGISTRO_PI"));
+}
+
 void mostrarMenu() {
   Serial.println(F("\n==== MICROBOTICA: TORQUE / CORRIENTE ===="));
   Serial.println(F("M   menu    E estado    C calibrar cero (motor sin energia)"));
@@ -139,7 +204,10 @@ void mostrarMenu() {
   Serial.println(F("K0.05  asignar Kt REAL en N*m/A (ejemplo de sintaxis)"));
   Serial.println(F("I0.08  corriente objetivo 0.08 A (prueba sin Kt)"));
   Serial.println(F("T0.01  torque objetivo 0.01 N*m (requiere Kt)"));
+  Serial.println(F("A0  etiquetar SIN carga   A1 con carga 50 g"));
   Serial.println(F("P   iniciar PI por hasta 0.5 s    0 detener"));
+  Serial.println(F("R   repetir exportacion del ultimo ensayo"));
+  Serial.println(F("Al terminar P exporta CSV + Teleplot automaticamente"));
   Serial.println(F("G   graficas Teleplot ON         S graficas OFF"));
   Serial.println(F("9600 baudios; enviar comando con nueva linea"));
   Serial.println(F("NO frenar eje con la mano. Proteccion fisica indispensable."));
@@ -173,6 +241,21 @@ void comandoRecibido(const char* s) {
     Serial.println(F("Graficas activadas")); return;
   }
   if (c == 'E' || c == 'e') { estado(); return; }
+  if (c == 'R' || c == 'r') {
+    if (modo != DETENIDO) { Serial.println(F("Detener antes de R")); return; }
+    if (!totalMuestrasPI) { Serial.println(F("Sin registro PI")); return; }
+    registroPendiente = true;
+    return;
+  }
+  if (c == 'A' || c == 'a') {
+    if (modo != DETENIDO || (s[1] != '0' && s[1] != '1') || s[2] != 0) {
+      Serial.println(F("Usar A0 (libre) o A1 (50 g), con motor detenido")); return;
+    }
+    ensayoConCarga50g = (s[1] == '1');
+    Serial.println(ensayoConCarga50g ? F("Ensayo: CARGA_50G")
+                                     : F("Ensayo: SIN_CARGA"));
+    return;
+  }
   if (falla || !sensorValido) {
     Serial.println(F("BLOQUEADO. Desenergizar y revisar el sensor/proteccion."));
     return;
@@ -225,6 +308,8 @@ void comandoRecibido(const char* s) {
       Serial.println(F("Detener y definir I o T antes de P")); return;
     }
     integralPWM = 0;
+    totalMuestrasPI = 0;
+    registroPendiente = false;
     modo = PI_CORRIENTE;
     inicioModoMs = millis();
     aplicarPWM(0);
@@ -255,6 +340,7 @@ void controlMotor(float dt) {
 
   if (adcActual < 350.0f || adcActual > 675.0f ||
       corrienteCrudaA > LIMITE_CORRIENTE_A) {
+    guardarMuestraPI();
     detener();
     falla = true;
     Serial.println(F("FALLO: corriente/sensor fuera de limites. CORTAR 12V."));
@@ -263,6 +349,7 @@ void controlMotor(float dt) {
 
   if (millis() - inicioModoMs >=
       (modo == PI_CORRIENTE ? DURACION_PI_MS : DURACION_PRUEBA_MS)) {
+    guardarMuestraPI();
     detener();
     Serial.println(F("Prueba terminada, motor detenido"));
     return;
@@ -283,6 +370,7 @@ void controlMotor(float dt) {
   proximo = constrain(proximo, pwmActual - RAMPA_PWM_POR_CICLO,
                      pwmActual + RAMPA_PWM_POR_CICLO);
   aplicarPWM(proximo);
+  guardarMuestraPI();
 }
 
 void setup() {
@@ -307,8 +395,13 @@ void loop() {
     ultimoControlMs = ahora;
     controlMotor(constrain(dt, 0.001f, 0.2f));
   }
-  if (grafica && ahora - ultimaGraficaMs >= PERIODO_GRAFICAS_MS) {
-    ultimaGraficaMs = ahora;
+  if (registroPendiente && modo == DETENIDO) {
+    volcarRegistroPI();
+    ultimaGraficaMs = millis();
+  }
+  if (grafica && modo != PI_CORRIENTE &&
+      millis() - ultimaGraficaMs >= PERIODO_GRAFICAS_MS) {
+    ultimaGraficaMs = millis();
     enviarGraficas();
   }
 }
