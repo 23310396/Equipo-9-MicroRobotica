@@ -204,6 +204,25 @@ Comandos nuevos: `A0` etiqueta la prueba como **SIN_CARGA**, `A1` como **CARGA_5
 
 Formato de una fila: `CSV:ensayo,t_ms,I_medida_A,I_objetivo_A,PWM`. El firmware conserva solo el último ensayo en RAM y **todavía no hay resultados reales del nuevo sistema de registro** hasta cargarlo y ejecutar las pruebas. Las gráficas anteriores permanecen válidas como evidencia histórica de versiones previas, no deben confundirse con resultados del registro nuevo.
 
+### Registro experimental PI sin carga: 80 mA (11-dic-2026)
+
+La primera ejecución real del **nuevo registrador en RAM** se realizó sin carga. Comandos recibidos: `A0`, `I0.08`, `P`. El registro reportó 14 muestras, desde **13 ms** hasta **533 ms**. La duración real registrada supera ligeramente los 500 ms configurados por la cadencia del control; **no se han medido las condiciones temporales mediante instrumentación externa**.
+
+**Archivo íntegro:** [`registro_PI_sin_carga_80mA.csv`](registro_PI_sin_carga_80mA.csv).
+
+| Indicador | Medición |
+|---|---:|
+| Consigna | 0.0800 A |
+| Corriente media de las 14 muestras (incluye rampa) | 0.0604 A |
+| Error absoluto medio de las 14 muestras | 0.0296 A |
+| Corriente máxima observada (374 ms) | 0.0950 A |
+| Corriente al último muestreo (533 ms) | 0.0853 A |
+| Error del último muestreo | +0.0053 A (+6.6 % de la referencia) |
+| Promedio de las 7 muestras desde 294 ms | 0.0899 A (12.4 % por arriba del objetivo) |
+| PWM observado | 12 a 77; luego ~74–75 |
+
+**Interpretación:** la medición creció por la rampa de PWM y alcanzó/sobrepasó 80 mA aproximadamente a los 294 ms. Posteriormente se observó una sobrecorriente pequeña que empezó a reducirse. El promedio total refleja el arranque, no un régimen estacionario. **No se ha demostrado estabilidad permanente ni compensación ante carga en esta versión hasta registrar el ensayo comparable con 50 g.** El CSV no es prueba experimental de Kt.
+
 ## 7. Evidencias incluidas en el repositorio
 
 | Evidencia | Archivo | Interpretación |
@@ -226,6 +245,7 @@ Se registró además una prueba con el adaptador de 50 g que produjo un desplaza
 - [x] Última calibración ACS712: offset 512.82 ADC, cero 2.506 V, residual 0.0052 A y fallo 0.
 - [x] Pruebas estáticas adicionales con motor apagado: 50 g a 5 cm y a 15 cm; el reductor sostuvo la carga sin corriente.
 - [x] Registro trazable de las mediciones disponibles: [`mediciones_reales.csv`](mediciones_reales.csv).
+- [x] Primer ensayo del registrador PI (sin carga, 80 mA): 14 muestras, [CSV real](registro_PI_sin_carga_80mA.csv).
 - [x] Estimación de Kt documentada con ficha **de motor comparable**, con reservas sobre identificación exacta: [cálculo y fuente](referencia_Kt_motor_similar.md).
 - [ ] Calibración experimental válida de Kt o ficha **del motor exacto** que respalde su estimación.
 - [ ] Demostración de regulación de torque bajo carga con referencia alcanzada.
