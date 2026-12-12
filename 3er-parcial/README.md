@@ -223,6 +223,32 @@ La primera ejecución real del **nuevo registrador en RAM** se realizó sin carg
 
 **Interpretación:** la medición creció por la rampa de PWM y alcanzó/sobrepasó 80 mA aproximadamente a los 294 ms. Posteriormente se observó una sobrecorriente pequeña que empezó a reducirse. El promedio total refleja el arranque, no un régimen estacionario. **No se ha demostrado estabilidad permanente ni compensación ante carga en esta versión hasta registrar el ensayo comparable con 50 g.** El CSV no es prueba experimental de Kt.
 
+### Comparación experimental: PI sin carga frente a 50 g
+
+Se realizó una segunda prueba con el **mismo objetivo de 0.0800 A** y el controlador PI sin modificar, etiquetada manualmente como `CARGA_50G`. Durante esta prueba la masa de 50 g estaba a **5 cm del eje**, con un torque gravitacional máximo teórico de **0.0245 N·m** si la palanca está horizontal. Como el ángulo puede variar y la reductora tiene fricción estática apreciable, esa cantidad **no equivale a un torque aplicado constante durante todo el registro**.
+
+Los datos originales son:
+- [`registro_PI_sin_carga_80mA.csv`](registro_PI_sin_carga_80mA.csv) — 14 muestras.
+- [`registro_PI_carga_50g_80mA.csv`](registro_PI_carga_50g_80mA.csv) — 14 muestras.
+
+| Indicador | Sin carga | Carga 50 g a 5 cm |
+|---|---:|---:|
+| Corriente solicitada | 0.0800 A | 0.0800 A |
+| Número de muestras | 14 | 14 |
+| Tiempo del último muestreo | 533 ms | 536 ms |
+| Corriente media de toda la prueba | 0.0604 A | 0.0497 A |
+| Error absoluto medio de toda la prueba | 0.0296 A | 0.0303 A |
+| Corriente máxima registrada | 0.0950 A | 0.0776 A |
+| Corriente en la muestra final | 0.0853 A | 0.0776 A |
+| Error porcentual de muestra final | +6.6 % | −3.0 % |
+| Corriente media de las últimas 7 muestras | 0.0899 A | 0.0726 A |
+| Error absoluto medio de las últimas 7 muestras | 0.0099 A | 0.0074 A |
+| PWM medio de las últimas 7 muestras | 74.6 | 77.6 |
+
+**Interpretación experimental:** con carga la corriente tardó más en aproximarse al objetivo y el PI sostuvo un PWM final mayor (aproximadamente 77 frente a 75 sin carga), consistente con un intento de compensación. El último punto con carga quedó a **2.4 mA** de la referencia. Sin embargo, el **error absoluto medio de la corrida completa fue ligeramente peor** con carga: 0.0303 A frente a 0.0296 A, y el promedio tardío de la corrida cargada se mantuvo **por debajo de la consigna** (0.0726 A). Por ello se documenta **respuesta del controlador ante cambio de carga** y seguimiento parcial, **no una regulación estable demostrada ni un torque efectivo medido**.
+
+La estimación `Kt = 0.3334 N·m/A` de las gráficas históricas sigue siendo provisional; esta comparación no la determina. La diferencia de unos 3 ms en el último muestreo es consecuencia de la cadencia discreta de 40 ms. Ambos ensayos duraron poco más de 500 ms y no son una prueba de estabilidad permanente.
+
 ## 7. Evidencias incluidas en el repositorio
 
 | Evidencia | Archivo | Interpretación |
@@ -246,6 +272,7 @@ Se registró además una prueba con el adaptador de 50 g que produjo un desplaza
 - [x] Pruebas estáticas adicionales con motor apagado: 50 g a 5 cm y a 15 cm; el reductor sostuvo la carga sin corriente.
 - [x] Registro trazable de las mediciones disponibles: [`mediciones_reales.csv`](mediciones_reales.csv).
 - [x] Primer ensayo del registrador PI (sin carga, 80 mA): 14 muestras, [CSV real](registro_PI_sin_carga_80mA.csv).
+- [x] Segunda prueba con 50 g a 5 cm y misma consigna de 80 mA: 14 muestras, [CSV real](registro_PI_carga_50g_80mA.csv), con comparación cuantitativa y límites declarados.
 - [x] Estimación de Kt documentada con ficha **de motor comparable**, con reservas sobre identificación exacta: [cálculo y fuente](referencia_Kt_motor_similar.md).
 - [ ] Calibración experimental válida de Kt o ficha **del motor exacto** que respalde su estimación.
 - [ ] Demostración de regulación de torque bajo carga con referencia alcanzada.
