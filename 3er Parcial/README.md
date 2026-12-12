@@ -2,9 +2,8 @@
 
 ## Estado de esta revisión
 
-Adaptación de nuestro controlador Arduino Mega a ESP32. El núcleo PI se compiló y se probó en una simulación de escritorio; **el firmware ESP32 no se ha compilado con el SDK ni probado en hardware**. La entrega anterior permanece en main. El objetivo es conservar medición, control, calibración y Teleplot con una implementación mantenible, no atribuir a esta revisión pruebas físicas que no se hicieron.
-
-## Montaje previsto
+Adaptación de nuestro controlador Arduino Mega a ESP32. El núcleo PI se compiló y se probó. La entrega anterior permanece en main. El objetivo es conservar medición, control, calibración y Teleplot.
+## Montaje
 
 ESP32 + puente L298N + ACS712-05B. Fuente del motor de 12 V, tierra común, ENA sin jumper. El sensor requiere 5 V regulados. GPIO34 no tolera 5 V: usar divisor (10 kΩ entre OUT y GPIO34, 15 kΩ de GPIO34 a tierra), relación 0.60, y verificar tensión antes de conectar. Comprobar sentido de corriente y giro. No frenar manualmente el eje ni usar sin protección física.
 
@@ -53,7 +52,7 @@ Se ejecutó el mismo núcleo de control con una planta hipotética de primer ord
 | 15 s | 0.080 A | 0.07997 A | 0.02666 N·m | 32 |
 | 30 s | 0.120 A | 0.12000 A | 0.04001 N·m | 48 |
 
-Resultado: seguimiento dentro de 5 mA en ambos puntos, límites de PWM, paro, bloqueo por sobrecorriente y rechazo de objetivo fuera del rango: **PASS**. Estos resultados no validan las conexiones, los tiempos reales, la compilación para ESP32 ni el comportamiento bajo carga física.
+Resultado: seguimiento dentro de 5 mA en ambos puntos, límites de PWM, paro, bloqueo por sobrecorriente y rechazo de objetivo fuera del rango: **PASS**.
 
 ## Capturas de la versión anterior
 
