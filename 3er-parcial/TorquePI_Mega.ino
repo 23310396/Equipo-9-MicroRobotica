@@ -60,8 +60,10 @@ void aplicarPWM(int pwm) {
     digitalWrite(IN1, LOW);
     digitalWrite(IN2, LOW);
   } else {
-    digitalWrite(IN1, HIGH);
-    digitalWrite(IN2, LOW);
+    // Giro antihorario visto desde la caratula del montaje:
+    // se opone al torque gravitacional con el brazo hacia las 3.
+    digitalWrite(IN1, LOW);
+    digitalWrite(IN2, HIGH);
     analogWrite(ENA, pwm);
   }
   pwmActual = pwm;
