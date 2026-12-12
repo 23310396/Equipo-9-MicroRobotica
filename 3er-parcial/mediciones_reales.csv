@@ -1,0 +1,5 @@
+fecha_local,ensayo,masa_kg,radio_m,posicion_inicial,posicion_final,voltaje_motor_V,offset_adc,voltaje_cero_V,corriente_sensor_reposo_A,torque_gravitacional_teorico_Nm,resultado,validacion_Kt
+2026-12-11,Calibracion ACS712,,,,,0,512.82,2.506,0.0052,,Calibracion inicial correcta; Fallo=0,No aplica
+2026-12-11,Carga 50g a 5cm motor apagado,0.050,0.050,3,3,0,,,,0.024525,La flecha permanece a las 3 con motor apagado,No: friccion del reductor
+2026-12-11,Carga 50g a 15cm motor apagado,0.050,0.150,3,3,0,,,,0.073575,La flecha permanece a las 3 con motor apagado,No: friccion del reductor
+2026-12-11,Movimiento con carga a 15cm,0.050,0.150,3,12,12,,,,0.073575,La flecha se movio aproximadamente 90 grados; torque varía con el angulo,No: movimiento no es equilibrio
