@@ -190,6 +190,20 @@ Con Kt provisional de **0.3334 N·m/A**, una consigna de 80 mA equivale a:
 
 Incluso con el motor detenido, la fórmula actual `Kt * |I_medida|` puede graficar torque residual por el ruido/offset del sensor: **no interpretarlo como torque mecánico medido con el eje detenido**.
 
+## 6.1. Registro diferido de ensayos cortos (versión de firmware actual)
+
+Para comparar dos pruebas de **500 ms** sin saturar Serial durante el control, el firmware registra en RAM cada actualización PI (aproximadamente una muestra cada **40 ms**) y envía los datos **después de apagar el puente H**. La salida es un bloque `CSV:` legible en la consola de Teleplot, más tres series de Teleplot, y un resumen con corriente media/error absoluto medio. El tiempo en `t_ms` refleja la medición real; el eje temporal que dibuja Teleplot representa **la reproducción diferida**, no el tiempo original del motor.
+
+Comandos nuevos: `A0` etiqueta la prueba como **SIN_CARGA**, `A1` como **CARGA_50G** (son etiquetas manuales, no detección automática), `P` inicia PI hasta 500 ms y exporta al terminar, y `R` vuelve a enviar el último registro, sin activar el motor. No es obligatorio `G` para recibir los datos de esta prueba: la exportación es automática.
+
+**Procedimiento de comparación** (cargar primero esta versión en el Arduino Mega, 9600 baudios, COM7):
+1. Con los **12 V apagados**, calibrar `C` y verificar `E`. La calibración observada previamente fue offset 512.82 ADC, reposo 0.0052 A, fallo 0.
+2. Con el **eje libre, sin masa**, y el montaje asegurado, seleccionar `A0`, `I0.08`, después `P`. Copiar el bloque `CSV:` y `RESUMEN:` de la consola.
+3. Apagar los **12 V** antes de manipular la carga. Para la prueba comparativa, instalar únicamente la masa de **50 g a 5 cm**, con un recorrido mecánicamente contenido y libre de personas/objetos; **no accionar el motor si la flecha puede golpear, enrollar cables o alcanzar un tope rígido bajo potencia**. Seleccionar `A1`, `I0.08`, `P` y guardar el segundo bloque.
+4. Comparar corriente media, error absoluto medio y PWM de ambas pruebas. **No marcar compensación validada solamente por ver PWM distinto**: la corriente debe seguir la consigna y las condiciones mecánicas deben ser comparables. En 500 ms solo hay ~12–13 muestras, por lo que **este ensayo es exploratorio y no demuestra estabilidad de largo plazo**.
+
+Formato de una fila: `CSV:ensayo,t_ms,I_medida_A,I_objetivo_A,PWM`. El firmware conserva solo el último ensayo en RAM y **todavía no hay resultados reales del nuevo sistema de registro** hasta cargarlo y ejecutar las pruebas. Las gráficas anteriores permanecen válidas como evidencia histórica de versiones previas, no deben confundirse con resultados del registro nuevo.
+
 ## 7. Evidencias incluidas en el repositorio
 
 | Evidencia | Archivo | Interpretación |
