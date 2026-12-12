@@ -4,11 +4,6 @@
 
 Adaptación de nuestro controlador Arduino Mega a ESP32. El núcleo PI se compiló y se probó en una simulación de escritorio; **el firmware ESP32 no se ha compilado con el SDK ni probado en hardware**. La entrega anterior permanece en main. El objetivo es conservar medición, control, calibración y Teleplot con una implementación mantenible, no atribuir a esta revisión pruebas físicas que no se hicieron.
 
-### Procedencia
-
-- [Controlador y resultados originales del Equipo 9 (Arduino Mega)](https://github.com/23310396/Equipo-9-MicroRobotica/tree/f78f1eadc644d6eae2aaef0e8090bccac3f5a786/3er-parcial).
-- Víctor Alfaro / [Equipo 5](https://github.com/victorfalfaro442/Equipo5_Practicas_2do_Parcial): apoyo en la versión ESP32 anterior. Las imágenes existentes corresponden a esa etapa, no a esta adaptación.
-
 ## Montaje previsto
 
 ESP32 + puente L298N + ACS712-05B. Fuente del motor de 12 V, tierra común, ENA sin jumper. El sensor requiere 5 V regulados. GPIO34 no tolera 5 V: usar divisor (10 kΩ entre OUT y GPIO34, 15 kΩ de GPIO34 a tierra), relación 0.60, y verificar tensión antes de conectar. Comprobar sentido de corriente y giro. No frenar manualmente el eje ni usar sin protección física.
