@@ -24,7 +24,7 @@ const float OBJETIVO_MIN_A = 0.04f;
 const float OBJETIVO_MAX_A = 0.20f;
 const unsigned long PERIODO_CONTROL_MS = 40;
 const unsigned long PERIODO_GRAFICAS_MS = 250;
-const unsigned long DURACION_PI_MS = 8000;
+const unsigned long DURACION_PI_MS = 500; // 0.5 s: valor cargado en Mega para prueba controlada
 const unsigned long DURACION_PRUEBA_MS = 1000;
 
 // Parametros iniciales: deben sintonizarse con mediciones reales.
@@ -139,7 +139,7 @@ void mostrarMenu() {
   Serial.println(F("K0.05  asignar Kt REAL en N*m/A (ejemplo de sintaxis)"));
   Serial.println(F("I0.08  corriente objetivo 0.08 A (prueba sin Kt)"));
   Serial.println(F("T0.01  torque objetivo 0.01 N*m (requiere Kt)"));
-  Serial.println(F("P   iniciar PI por hasta 8 s    0 detener"));
+  Serial.println(F("P   iniciar PI por hasta 0.5 s    0 detener"));
   Serial.println(F("G   graficas Teleplot ON         S graficas OFF"));
   Serial.println(F("9600 baudios; enviar comando con nueva linea"));
   Serial.println(F("NO frenar eje con la mano. Proteccion fisica indispensable."));
@@ -228,7 +228,7 @@ void comandoRecibido(const char* s) {
     modo = PI_CORRIENTE;
     inicioModoMs = millis();
     aplicarPWM(0);
-    Serial.println(F("PI iniciado (maximo 8 segundos)"));
+    Serial.println(F("PI iniciado (maximo 0.5 segundos)"));
     return;
   }
   Serial.println(F("Comando no reconocido. Enviar M"));
