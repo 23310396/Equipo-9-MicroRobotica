@@ -59,9 +59,9 @@ Canales enviados a Teleplot (`115200` baudios):
 
 Coloca tus imágenes dentro de `./img/` y reemplaza los nombres de archivo si usaste otros:
 
-![I1](./img/1.png)
-![I2](./img/2.png)
-![I3](./img/3.png)
-![I4](./img/4.png)
-![I5](./img/5.png)
-![I6](./img/6.png)
+![I1](./img/1.jpeg)
+![I2](./img/2.jpeg)
+![I3](./img/3.jpeg)
+![I4](./img/4.jpeg)
+![I5](./img/5.jpeg)
+![I6](./img/6.jpeg)
