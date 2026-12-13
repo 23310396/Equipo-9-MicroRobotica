@@ -1,25 +1,23 @@
 #include "../control.hpp"
 #include <cassert>
 #include <cstdio>
+#include <limits>
 int main() {
   torque::Controller c;
-  float current = 0, ref = 0.08f;
-  // Hypothetical first-order plant, not a fitted model of the real motor.
-  const float gain = 0.0025f, tau = 0.15f;
-  for (int n=0;n<750;++n) {
-    if(n==375) ref=0.12f;
-    int p=c.tick(ref,current);
-    assert(p>=0 && p<=torque::maxPwm);
-    current += torque::dt/tau*(gain*p-current);
-    if(n==374 || n==749) {
-      std::printf("t=%.2f s ref=%.3f A measured=%.5f A torque=%.5f Nm PWM=%d\n",(n+1)*torque::dt,ref,current,torque::estimate(0.3334f,current),p);
-      assert(std::fabs(ref-current)<0.005f);
-    }
-  }
-  assert(c.tick(0,current)==0);
-  assert(c.tick(0.1f,0.51f)==0 && c.fault);
-  assert(c.tick(0.1f,0.0f)==0);
-  c.reset();
-  assert(c.tick(0.21f,0.0f)==0);
-  puts("PASS: tracking, PWM bounds, stop, overcurrent latch, invalid target");
+  assert(std::fabs(torque::currentFromMv(1511.1f,1500)-0.1f)<0.00001f);
+  assert(torque::validZero(1500)&&!torque::validZero(900));
+  assert(torque::validKt(0.3334f)&&!torque::validKt(0));
+  assert(std::fabs(torque::estimate(0.3334f,0.1f)-0.03334f)<0.000001f);
+  assert(std::fabs(torque::rampTarget(0.12f,4,2)-0.06f)<0.000001f);
+  assert(torque::rampTarget(0.12f,4,5)==0.12f);
+  int old=0;
+  for(int n=0;n<500;++n) { int p=c.tick(0.2f,0); assert(p>=0&&p<=120&&std::abs(p-old)<=12); old=p; }
+  assert(c.pwm==120 && c.integral<=120);
+  assert(c.tick(0,0)==0);
+  assert(c.fixed(60,0)==12);
+  assert(c.fixed(60,0.51f)==0&&c.fault);
+  assert(c.tick(0.1f,0)==0);
+  c.reset(); assert(c.tick(0.21f,0)==0);
+  assert(c.tick(0.1f,std::numeric_limits<float>::quiet_NaN())==0&&c.fault);
+  puts("PASS: conversion, calibration range, Kt, ramp, saturation, slew, stop, fixed mode, fault latch, invalid input");
 }
