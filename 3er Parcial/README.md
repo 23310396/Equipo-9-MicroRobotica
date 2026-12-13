@@ -63,17 +63,3 @@ El núcleo de control está separado en `control.hpp`. Las pruebas unitarias de 
 ```sh
 g++ -std=c++11 -Wall -Wextra -Werror tests/test_control.cpp -o test_control
 ./test_control
-```
-
-Resultado de ejecución: PASS. Las pruebas verifican el núcleo en escritorio; la compilación con el SDK de ESP32, el almacenamiento NVS en el dispositivo y el funcionamiento físico de esta revisión no se han verificado.
-
-## Capturas de Teleplot
-
-Las seis capturas corresponden a la versión anterior del firmware, en cuya elaboración colaboró el Equipo 5. Se conservan como evidencia de esa etapa y no constituyen mediciones del código actualizado.
-
-![Captura 1](./img/1.jpeg)
-![Captura 2](./img/2.jpeg)
-![Captura 3](./img/3.jpeg)
-![Captura 4](./img/4.jpeg)
-![Captura 5](./img/5.jpeg)
-![Captura 6](./img/6.jpeg)
